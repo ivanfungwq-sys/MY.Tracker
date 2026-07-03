@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Calorie & Macro Tracker</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: #f7f7f5;
+    color: #1a1a1a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px 0; }
+  .sub { color: #6b6b6b; font-size: 13px; margin-bottom: 20px; }
+  .card {
+    background: #fff;
+    border: 1px solid #e5e5e3;
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .card h2 { font-size: 14px; margin: 0 0 12px 0; color: #333; text-transform: uppercase; letter-spacing: 0.04em; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: #6b6b6b; }
+  .field input {
+    border: 1px solid #d8d8d5;
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-size: 13px;
+    width: 100px;
+  }
+  .field.name input { width: 200px; }
+  .field.date input { width: 140px; }
+  button {
+    border: none;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    background: #1a1a1a;
+    color: #fff;
+  }
+  button.secondary { background: #eee; color: #1a1a1a; }
+  button.danger { background: transparent; color: #b3261e; padding: 4px 8px; font-size: 12px; }
+  .week-nav { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .week-nav .range { font-size: 13px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #f0f0ee; }
+  th { color: #6b6b6b; font-weight: 500; font-size: 11px; text-transform: uppercase; }
+  .empty { color: #9a9a9a; font-size: 13px; padding: 8px 0; }
+  .bar-row { margin-bottom: 12px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+  .bar-track { background: #eeeeec; border-radius: 5px; height: 8px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 5px; background: #1a1a1a; }
+  .bar-fill.over { background: #b3261e; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .footer-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #1a1a1a; color: #fff; padding: 8px 16px; border-radius: 6px;
+    font-size: 13px; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Calorie & Macro Tracker</h1>
+  <div class="sub">Logged locally in this tracker — use Export CSV to pull the data into Google Sheets anytime.</div>
+
+  <div class="card">
+    <h2>Weekly Targets</h2>
+    <div class="row">
+      <div class="field">
+        <label>Calories</label>
+        <input type="number" id="tgt-calories" min="0" step="1">
+      </div>
+      <div class="field">
+        <label>Protein (g)</label>
+        <input type="number" id="tgt-protein" min="0" step="1">
+      </div>
+      <div class="field">
+        <label>Carbs (g)</label>
+        <input type="number" id="tgt-carbs" min="0" step="1">
+      </div>
+      <div class="field">
+        <label>Fat (g)</label>
+        <input type="number" id="tgt-fat" min="0" step="1">
+      </div>
+      <button class="secondary" onclick="saveTargets()">Save targets</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Log Food</h2>
+    <div class="row">
+      <div class="field date">
+        <label>Date</label>
+        <input type="date" id="in-date">
+      </div>
+      <div class="field name">
+        <label>Food</label>
+        <input type="text" id="in-name" placeholder="e.g. Chicken breast">
+      </div>
+      <div class="field">
+        <label>Calories</label>
+        <input type="number" id="in-calories" min="0" step="1">
+      </div>
+      <div class="field">
+        <label>Protein (g)</label>
+        <input type="number" id="in-protein" min="0" step="1">
+      </div>
+      <div class="field">
+        <label>Carbs (g)</label>
+        <input type="number" id="in-carbs" min="0" step="1">
+      </div>
+      <div class="field">
+        <label>Fat (g)</label>
+        <input type="number" id="in-fat" min="0" step="1">
+      </div>
+      <button onclick="addEntry()">Add entry</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>This Week vs Target</h2>
+    <div class="week-nav">
+      <button class="secondary" onclick="shiftWeek(-1)">&larr; Prev</button>
+      <div class="range" id="week-range"></div>
+      <button class="secondary" onclick="shiftWeek(1)">Next &rarr;</button>
+      <button class="secondary" onclick="goToday()">This week</button>
+    </div>
+    <div id="bars"></div>
+  </div>
+
+  <div class="card">
+    <h2>Entries This Week</h2>
+    <table>
+      <thead>
+        <tr><th>Date</th><th>Food</th><th>Cal</th><th>P</th><th>C</th><th>F</th><th></th></tr>
+      </thead>
+      <tbody id="entries-body"></tbody>
+    </table>
+    <div id="entries-empty" class="empty" style="display:none;">No entries logged for this week yet.</div>
+  </div>
+
+  <div class="footer-actions">
+    <button class="secondary" onclick="exportCsv()">Export CSV</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const ENTRIES_KEY = 'calorieTracker.entries';
+const TARGETS_KEY = 'calorieTracker.targets';
+const DEFAULT_TARGETS = { calories: 19600, protein: 840, carbs: 2610, fat: 490 };
+
+let currentWeekStart = getMonday(new Date());
+
+function loadEntries() {
+  try { return JSON.parse(localStorage.getItem(ENTRIES_KEY)) || []; }
+  catch (e) { return []; }
+}
+function saveEntries(entries) {
+  localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries));
+}
+function loadTargets() {
+  try {
+    const t = JSON.parse(localStorage.getItem(TARGETS_KEY));
+    return t ? { ...DEFAULT_TARGETS, ...t } : { ...DEFAULT_TARGETS };
+  } catch (e) { return { ...DEFAULT_TARGETS }; }
+}
+function saveTargetsToStorage(t) {
+  localStorage.setItem(TARGETS_KEY, JSON.stringify(t));
+}
+
+function toDateStr(d) {
+  const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function getMonday(d) {
+  const date = new Date(d);
+  const day = date.getDay(); // 0 Sun .. 6 Sat
+  const diff = (day === 0 ? -6 : 1) - day;
+  date.setDate(date.getDate() + diff);
+  date.setHours(0,0,0,0);
+  return date;
+}
+function addDays(d, n) {
+  const nd = new Date(d);
+  nd.setDate(nd.getDate() + n);
+  return nd;
+}
+function fmtShort(d) {
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+function initTargetInputs() {
+  const t = loadTargets();
+  document.getElementById('tgt-calories').value = t.calories;
+  document.getElementById('tgt-protein').value = t.protein;
+  document.getElementById('tgt-carbs').value = t.carbs;
+  document.getElementById('tgt-fat').value = t.fat;
+}
+
+function saveTargets() {
+  const t = {
+    calories: Number(document.getElementById('tgt-calories').value) || 0,
+    protein: Number(document.getElementById('tgt-protein').value) || 0,
+    carbs: Number(document.getElementById('tgt-carbs').value) || 0,
+    fat: Number(document.getElementById('tgt-fat').value) || 0,
+  };
+  saveTargetsToStorage(t);
+  showToast('Targets saved');
+  render();
+}
+
+function addEntry() {
+  const dateVal = document.getElementById('in-date').value || toDateStr(new Date());
+  const name = document.getElementById('in-name').value.trim();
+  const calories = Number(document.getElementById('in-calories').value) || 0;
+  const protein = Number(document.getElementById('in-protein').value) || 0;
+  const carbs = Number(document.getElementById('in-carbs').value) || 0;
+  const fat = Number(document.getElementById('in-fat').value) || 0;
+
+  if (!name) { showToast('Enter a food name'); return; }
+  if (!calories && !protein && !carbs && !fat) { showToast('Enter at least one value'); return; }
+
+  const entries = loadEntries();
+  entries.push({
+    id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+    date: dateVal, name, calories, protein, carbs, fat
+  });
+  saveEntries(entries);
+
+  document.getElementById('in-name').value = '';
+  document.getElementById('in-calories').value = '';
+  document.getElementById('in-protein').value = '';
+  document.getElementById('in-carbs').value = '';
+  document.getElementById('in-fat').value = '';
+
+  // jump view to the week of the entry just logged
+  currentWeekStart = getMonday(new Date(dateVal + 'T00:00:00'));
+  showToast('Logged');
+  render();
+}
+
+function deleteEntry(id) {
+  const entries = loadEntries().filter(e => e.id !== id);
+  saveEntries(entries);
+  render();
+}
+
+function shiftWeek(n) {
+  currentWeekStart = addDays(currentWeekStart, n * 7);
+  render();
+}
+function goToday() {
+  currentWeekStart = getMonday(new Date());
+  render();
+}
+
+function entriesInWeek(entries, weekStart) {
+  const weekEnd = addDays(weekStart, 7);
+  return entries.filter(e => {
+    const d = new Date(e.date + 'T00:00:00');
+    return d >= weekStart && d < weekEnd;
+  }).sort((a,b) => a.date.localeCompare(b.date));
+}
+
+function renderBars(totals, targets) {
+  const metrics = [
+    { key: 'calories', label: 'Calories', unit: '' },
+    { key: 'protein', label: 'Protein', unit: 'g' },
+    { key: 'carbs', label: 'Carbs', unit: 'g' },
+    { key: 'fat', label: 'Fat', unit: 'g' },
+  ];
+  const container = document.getElementById('bars');
+  container.innerHTML = metrics.map(m => {
+    const val = totals[m.key] || 0;
+    const target = targets[m.key] || 0;
+    const pct = target > 0 ? Math.min(100, (val / target) * 100) : 0;
+    const over = target > 0 && val > target;
+    return `
+      <div class="bar-row">
+        <div class="bar-label">
+          <span>${m.label}</span>
+          <span>${Math.round(val)}${m.unit} / ${Math.round(target)}${m.unit}</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill${over ? ' over' : ''}" style="width:${pct}%"></div></div>
+      </div>`;
+  }).join('');
+}
+
+function render() {
+  const entries = loadEntries();
+  const targets = loadTargets();
+  const weekStart = currentWeekStart;
+  const weekEnd = addDays(weekStart, 6);
+
+  document.getElementById('week-range').textContent = `${fmtShort(weekStart)} – ${fmtShort(weekEnd)}`;
+
+  const weekEntries = entriesInWeek(entries, weekStart);
+  const totals = weekEntries.reduce((acc, e) => {
+    acc.calories += Number(e.calories) || 0;
+    acc.protein += Number(e.protein) || 0;
+    acc.carbs += Number(e.carbs) || 0;
+    acc.fat += Number(e.fat) || 0;
+    return acc;
+  }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
+
+  renderBars(totals, targets);
+
+  const body = document.getElementById('entries-body');
+  const emptyMsg = document.getElementById('entries-empty');
+  if (weekEntries.length === 0) {
+    body.innerHTML = '';
+    emptyMsg.style.display = 'block';
+  } else {
+    emptyMsg.style.display = 'none';
+    body.innerHTML = weekEntries.map(e => `
+      <tr>
+        <td>${e.date}</td>
+        <td>${escapeHtml(e.name)}</td>
+        <td>${e.calories}</td>
+        <td>${e.protein}</td>
+        <td>${e.carbs}</td>
+        <td>${e.fat}</td>
+        <td><button class="danger" onclick="deleteEntry('${e.id}')">Delete</button></td>
+      </tr>`).join('');
+  }
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function exportCsv() {
+  const entries = loadEntries().sort((a,b) => a.date.localeCompare(b.date));
+  const header = ['Date','Food','Calories','Protein (g)','Carbs (g)','Fat (g)'];
+  const rows = entries.map(e => [e.date, e.name, e.calories, e.protein, e.carbs, e.fat]);
+  const csv = [header, ...rows].map(r => r.map(v => {
+    const s = String(v ?? '');
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'calorie_tracker_export.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('CSV downloaded');
+}
+
+// init
+document.getElementById('in-date').value = toDateStr(new Date());
+initTargetInputs();
+render();
+</script>
+</body>
+</html>
